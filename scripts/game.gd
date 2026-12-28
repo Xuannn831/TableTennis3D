@@ -23,6 +23,7 @@ var court := Court.new()
 var camera := Camera3D.new()
 var hud := Hud.new()
 var sounds := Impacts.new()
+var feedback := preload("res://scripts/feedback.gd").new()
 var skin: StandardMaterial3D
 var _near_skin: StandardMaterial3D
 var _ball_mesh: MeshInstance3D
@@ -82,6 +83,7 @@ func _ready() -> void:
 	hud.assist = aim_assist
 	layer.add_child(hud)
 	add_child(sounds)
+	add_child(feedback)
 	_project_shadow()
 
 func _frame_view() -> void:
@@ -91,6 +93,9 @@ func _frame_view() -> void:
 
 func _physics_process(delta: float) -> void:
 	if hud.paused or rules.state == State.MENU or rules.state == State.MATCH_OVER:
+		return
+	if feedback.freeze > 0:
+		feedback.freeze -= 1
 		return
 	elapsed += delta
 	if rules.state == State.POINT_OVER:
@@ -112,6 +117,8 @@ func _physics_process(delta: float) -> void:
 	ball.paddle = paddle if (rally and rules.hitter == 1) or (not rally and rules.server == 0 and falling and _swiped) else null
 	ball.rival = returner if (rally and rules.hitter == 0) or (not rally and rules.server == 1 and falling) else null
 	ball._physics_process(delta)
+	if ball.active:
+		feedback.record(ball.pos)
 	if ball.active and rules.state == State.RALLY and not rules.received:
 		var beyond: bool = ball.pos.z < -1.39 if rules.hitter == 0 else ball.pos.z > 1.39
 		if beyond or ball.pos.y < D.HEIGHT - 0.02:
@@ -124,6 +131,7 @@ func _process(delta: float) -> void:
 	camera.position.x = lerpf(camera.position.x, VIEW_X + paddle.position.x * 0.068, 1.0 - exp(-6.0 * delta))
 	paddle.sample(camera)
 	_pose_athletes(delta)
+	feedback.draw_frame(ball,camera,delta)
 	_project_shadow()
 	var near_side: bool = ball.pos.z > 0.14 and ball.pos.z <= 1.52 and ball.pos.y >= D.HEIGHT
 	var overlay: StandardMaterial3D = _near_skin if near_side else null
@@ -173,6 +181,7 @@ func _update_stats() -> void:
 	hud.queue_redraw()
 
 func _prepare() -> void:
+	feedback.clear()
 	rules.prepare()
 	elapsed = 0
 	hud.tossed = false
@@ -205,7 +214,6 @@ func _service_stroke(side: int) -> void:
 		returner.follow_through(false)
 
 func _on_impact(kind: Ball.Hit, speed: float) -> void:
-	sounds.play(kind, speed)
 	if rules.state >= State.POINT_OVER:
 		return
 	var serving: bool = rules.state != State.RALLY
@@ -227,8 +235,12 @@ func _on_impact(kind: Ball.Hit, speed: float) -> void:
 					returner.return_ball(ball, paddle.position.x)
 				if side == 0:
 					returner.anticipate(serving)
+				var center: Vector3 = paddle.position if side == 0 else returner.position
+				feedback.strike(ball,center,speed)
 			hud.queue_redraw()
 		Ball.Hit.TABLE:
+			if ball._normal.y > 0.0:
+				feedback.bounce(ball.pos - ball._normal * D.RADIUS,speed)
 			if serving or ball._normal.y <= 0:
 				rules.miss()
 			else:
@@ -236,6 +248,7 @@ func _on_impact(kind: Ball.Hit, speed: float) -> void:
 				returner.observe_bounce()
 		Ball.Hit.CORD, Ball.Hit.FABRIC, Ball.Hit.POST:
 			rules.net = true
+	sounds.play(kind,speed,ball.omega.length())
 	_settle()
 
 func _on_lost() -> void:
@@ -245,6 +258,8 @@ func _on_lost() -> void:
 func _settle() -> void:
 	if rules.state < State.POINT_OVER:
 		return
+	if rules.winner >= 0:
+		sounds.point(rules.winner == 0)
 	elapsed = 0
 	ball.active = false
 	ball.visible = false
@@ -258,7 +273,11 @@ func _action(action: Hud.Action) -> void:
 			returner.level = hud.level
 			rules.start()
 			_prepare()
+		Hud.Action.MUTE:
+			sounds.toggle()
+			hud.muted = sounds.muted
 		Hud.Action.MENU:
+			feedback.clear()
 			hud.paused = false
 			rules.state = State.MENU
 			ball.reset_ball()
@@ -315,6 +334,7 @@ func _input(event: InputEvent) -> void:
 					_action(Hud.Action.PLAY)
 				elif not hud.paused and rules.state == State.SERVE_PLAYER:
 					_toss()
+			KEY_M: _action(Hud.Action.MUTE)
 			KEY_C: _action(Hud.Action.COLOR)
 			KEY_H, KEY_F3: _action(Hud.Action.DEBUG)
 			KEY_ESCAPE: _action(Hud.Action.PAUSE)

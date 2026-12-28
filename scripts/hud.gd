@@ -7,9 +7,10 @@ const DARK := Color("0a141fee")
 const Rules := preload("res://scripts/rules.gd")
 const State := Rules.MatchState
 const LEVELS: Array[String] = ["Easy","Medium","Hard"]
-enum Action { NONE, PLAY, PAUSE, RESTART, MENU, COLOR, DEBUG, CONTROL }
+enum Action { NONE, PLAY, PAUSE, RESTART, MENU, COLOR, DEBUG, CONTROL, MUTE }
 var rules: Rules
 var level: int = 1
+var muted: bool = false
 var paused: bool = false
 var orange: bool = false
 var stats: bool = false
@@ -75,6 +76,7 @@ func _draw() -> void:
 			draw_line(a, a + Vector2(9,-18), LIME, 5, true)
 		_text(p + Vector2(44,42), "RALLY    /    TABLE TENNIS", 14, SOFT, true)
 		if paused:
+			_button(Rect2(p+Vector2(177,61),Vector2(111,42)), "Unmute" if muted else "Mute")
 			_text(p + Vector2(0,94), "Paused", 32, WHITE, true)
 			_slider(p + Vector2(0,134), "Mouse sensitivity", sensitivity, sensitivity - 0.5)
 			_slider(p + Vector2(0,198), "Aim assist", assist, assist)
@@ -102,6 +104,7 @@ func _draw() -> void:
 	_text(Vector2(192,60),"AI",16,Color("ff8486"),true)
 	_text(Vector2(224,64),str(rules.scores[1]),28,WHITE,true)
 	_text(Vector2(289,60),LEVELS[level],16,SOFT)
+	_button(Rect2(size.x-257,24,108,44),"Unmute" if muted else "Mute")
 	_button(Rect2(size.x-138,24,114,44),"Pause  II")
 	if stats:
 		_panel(Rect2(24,95,260,72), DARK)
@@ -132,6 +135,8 @@ func action_at(pixel: Vector2) -> Action:
 	var local: Vector2 = pixel - _origin() - Vector2(24,0)
 	var inside: bool = local.x >= 0 and local.x <= 288
 	if paused:
+		if Rect2(177,61,111,42).has_point(local):
+			return Action.MUTE
 		if inside and absf(local.y-184) <= 58:
 			sliding = 0 if local.y < 184 else 1
 			slide(pixel)
@@ -153,6 +158,8 @@ func action_at(pixel: Vector2) -> Action:
 		if inside and local.y >= 316 and local.y <= 360:
 			return Action.MENU
 		return Action.CONTROL
+	if Rect2(size.x-257,24,108,44).has_point(pixel):
+		return Action.MUTE
 	if Rect2(size.x-138,24,114,44).has_point(pixel):
 		return Action.PAUSE
 	return Action.NONE

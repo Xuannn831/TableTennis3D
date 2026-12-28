@@ -16,6 +16,7 @@ Select Easy, Medium or Hard and press **Play**. Blue serves first. A lime dot id
 | Space or Enter | Start from the menu or toss during your serve |
 | Esc or Pause | Pause, resume, restart or adjust sensitivity and aim assist |
 | C | Switch the ball between orange and white |
+| M or Mute | Toggle all effects and point chimes, including while paused |
 | H or F3 | Show FPS, speed and spin |
 
 ## Match simulation
@@ -55,6 +56,13 @@ godot --headless --quit-after 120
 godot --headless --script res://tests/verify.gd
 godot --headless --script res://tests/athletes.gd
 godot --headless --script res://tests/match.gd
+godot --headless --script res://tests/feedback.gd
 ```
 
 The tests cover ball physics, controls, both IK rigs, camera projection, AI paddle contact and movement limits, serving, scoring, pause and restart. A failed check returns a nonzero exit status. Headless tests do not measure rendering performance.
+
+## Impact feedback
+
+The trail is white for flat shots, orange-red for topspin, cyan for backspin and violet for sidespin. Hard strokes can pause the simulation for 6–9 ticks (25–37.5 ms). Camera offsets decay independently. Ripples and sparks use fixed pools, and the six PCM sounds are synthesized at startup.
+
+The Windows Desktop preset targets 64-bit Windows with a separate PCK. It requires the matching Godot Windows export templates.
