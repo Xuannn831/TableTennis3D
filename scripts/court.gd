@@ -201,13 +201,23 @@ func build_paddle(parent: Node3D) -> void:
 	box(Vector3(0, -0.126, 0.014), Vector3(0.004, 0.109, 0.001), wood, parent)
 	box(Vector3(0, -0.165, 0.002), Vector3(0.0315, 0.006, 0.026), material(LIME), parent)
 
-func build_ball(parent: Node3D, skin: StandardMaterial3D) -> void:
+func build_ball(parent: Node3D, skin: StandardMaterial3D) -> MeshInstance3D:
 	var sphere := SphereMesh.new()
 	sphere.radius = D.RADIUS
 	sphere.height = D.RADIUS * 2.0
 	sphere.radial_segments = 24
 	sphere.rings = 12
-	mesh_at(parent, sphere, skin, Vector3.ZERO)
+	return mesh_at(parent, sphere, skin, Vector3.ZERO)
 
 func projection() -> MeshInstance3D:
 	return _plane(self, Vector3.ZERO, Vector2.ONE, _decal(true))
+
+func athlete_shadows(parent: Node3D) -> Array[MeshInstance3D]:
+	var shade: StandardMaterial3D = _decal(false)
+	var shadows: Array[MeshInstance3D] = []
+	for i in range(2):
+		shadows.append(_plane(parent, Vector3.ZERO, Vector2(0.38, 0.49), shade))
+	var soft: StandardMaterial3D = shade.duplicate() as StandardMaterial3D
+	soft.albedo_color.a = 0.37
+	shadows.append(_plane(parent, Vector3.ZERO, Vector2(1.43, 1.04), soft))
+	return shadows

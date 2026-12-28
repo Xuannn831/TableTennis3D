@@ -34,7 +34,7 @@ func _rect(action: Action) -> Rect2:
 		Action.DEBUG:
 			return Rect2(size.x - 125, 24, 101, 44)
 		Action.SERVE:
-			return Rect2(size.x * 0.5 - 91, size.y - 103, 182, 50)
+			return Rect2(size.x - 215, size.y - 103, 182, 50)
 	return Rect2()
 
 func action_at(pixel: Vector2) -> Action:
@@ -114,6 +114,6 @@ func _draw() -> void:
 		_text(a + Vector2(46, 32), "Serve", 20, DARK, true)
 		_panel(Rect2(a + Vector2(113, 13), Vector2(54, 24)), Color("171f2625"), 5)
 		_center(a + Vector2(140, 30), "SPACE", 12, DARK)
-		var hint := Vector2(size.x * 0.5, size.y - 21)
+		var hint := Vector2(size.x - 124, size.y - 21)
 		_panel(Rect2(hint - Vector2(77, 20), Vector2(154, 29)), Color("08121bcb"), 10)
 		_center(hint, "Drag to swing", 15, WHITE)
