@@ -1,0 +1,36 @@
+RALLY   /   TABLE TENNIS     •     FIRST PERSON
+
+Windows 64 位版
+解压到新文件夹，双击 TableTennis3D.exe。程序已内嵌游戏数据。
+
+第一次玩请先点 Free practice（自由训练）。不用按住鼠标。
+先把拍心移到白色括号中间的小点，等它变绿，稳住球拍就能挡球。
+台面的小椭圆是来球预计落点。大括号才是接球位置。漏球后自动补球。
+
+击球
+轻轻向下推可以放短。球快到拍时向上刷出上旋，向下切出下旋，横向摩擦出侧旋。
+向斜上或斜下刷可以叠加旋转。对高球快速挥拍可以扣杀。
+滚轮向上压拍，向下开拍。中键复原。开拍约 10° 后向上挑可以放高球。
+右上方显示来球旋转和建议，左下方显示你打出的速度与转速。
+正反手和脚步自动切换。尽量在身体前方的小范围内挥拍。
+
+比赛
+选 Easy、Medium 或 Hard，再点 Play。绿点代表发球方。先到 11 分且领先 2 分获胜。
+空格键一键发球。手动发球时先点白球稍下方，约半秒后向上刷过下落的球。
+
+设置
+Esc 暂停和继续，可调整 Assist 接球辅助。刚开始可以把它调到 High。
+R 在绝对定位与相对移动间切换。相对模式隐藏光标，按 Esc 释放鼠标，可调灵敏度。
+G 开关辅助图示。H 显示帧率、球速和旋转。M 静音。C 切换球色。
+P 切换渲染精度，Fast 降低 3D 清晰度以减轻负载。暂停时可选仅显示持拍手臂。
+
+64-bit Windows
+Extract into a new folder. Launch TableTennis3D.exe. Start with Free practice.
+Move the paddle to the bracketed dot. No button required. Block first, then
+brush up, down or sideways as the brackets turn green. Wheel changes angle.
+Space serves. Esc opens settings. R switches mouse mode. G toggles guides.
+H shows stats. M mutes. P toggles reduced render resolution.
+
+Built with Godot Engine 4.7.2.
+Godot Engine license and copyright notices https://godotengine.org/license/
+Third-party notices https://github.com/godotengine/godot/blob/4.7.2-stable/COPYRIGHT.txt

@@ -33,6 +33,7 @@ var _phase: float = 0.0
 var _clock: float = 0.0
 var _moving := Vector3.ZERO
 var _started: bool = false
+var pronation: float = 0.0
 
 func _node(parent: Node3D, label: String, offset: Vector3 = Vector3.ZERO) -> Node3D:
 	var child := Node3D.new()
@@ -73,7 +74,7 @@ func _arm(kit: Kit, limb: Limb, side: float) -> void:
 	limb.joint = _node(upper, "ElbowPivot", Vector3.DOWN * UPPER)
 	var lower: Node3D = _node(limb.joint, "Forearm")
 	limb.tip = _node(lower, "Hand", Vector3.DOWN * LOWER)
-	kit.arm(upper, lower, limb.tip, UPPER, LOWER)
+	kit.arm(upper, lower, limb.tip, UPPER, LOWER, side > 0.0)
 
 # Bone primitives extend downward. Both pivot frames share the bend axis so
 # no arbitrary roll is introduced when a limb crosses vertical.
@@ -128,19 +129,35 @@ func update_pose_from_paddle(paddle_pos: Vector3, paddle_basis: Basis, paddle_ve
 	var effort: float = minf(_moving.length() / 4.0, 1.0)
 	var breath: float = sin(_clock * 2.7 + (1.8 if opponent else 0.0))
 	var last: Vector3 = hips.position
-	var ready := Vector3(grip.x - 0.662, 0.738 + 0.007 * breath, clampf(grip.z + 0.61, MIN_DEPTH, 2.13))
+	var ready := Vector3(grip.x - (0.55 if opponent else 0.29), 0.738 + 0.007 * breath, clampf(grip.z + (0.61 if opponent else 0.78), MIN_DEPTH, 2.13))
 	# Keep the feet nearer the center for a true across-body backhand.
-	ready.x += maxf(0.0, -grip.x) * 0.78
+	if opponent:
+		ready.x += maxf(0.0, -grip.x) * 0.78
+	else:
+		# A first-person right shoulder remains to the right of the eyes
+		# during central strokes. Step sideways only for the wider balls.
+		ready.x = grip.x-clampf(grip.x,-0.31,0.38)
 	ready.y += clampf((grip.y - 0.94) * 0.25, -0.072, 0.055) - 0.071 * effort
 	hips.position = hips.position.lerp(ready, follow)
-	var lateral: float = grip.x - hips.position.x - 0.48
+	var lateral: float = grip.x - hips.position.x - (0.48 if opponent else 0.28)
 	var twist: float = clampf(0.455 - lateral * 0.88 - 0.036 * _moving.x, -0.42, 0.64)
 	var lean: float = clampf(0.086 - lateral * 0.39 - 0.022 * _moving.x, -0.26, 0.26)
 	var pitch: float = -0.26 - 0.10 * effort - 0.25 * maxf(0.0, 1.34 - grip.z)
 	torso.basis = Basis.from_euler(torso.rotation.lerp(Vector3(pitch, twist, lean), follow))
 	head.basis = Basis.from_euler(Vector3(-pitch - 0.18, -twist * 0.84, -lean * 0.75))
 	_fit_reach(grip)
-	_solve(dominant, grip, Vector3(0.95, -0.74, 0.82), local_blade)
+	var cross_body: float = smoothstep(-0.06,0.3,-grip.x)
+	var elbow_pole := Vector3(0.95,-0.74,0.82-0.64*cross_body)
+	# Turn the hand around the handle as it goes across the chest. The
+	# contact plane remains double-sided through this visual grip change.
+	if not opponent:
+		var roll: float = paddle_basis.get_euler().z
+		pronation = lerpf(pronation,PI*smoothstep(-0.42,0.52,roll),1.0-exp(-32.0*delta))
+		var turn := Basis(Vector3.UP,pronation)
+		_solve(dominant, grip, elbow_pole, local_blade*turn)
+		grip_mount.basis = turn.transposed()
+	else:
+		_solve(dominant, grip, elbow_pole, local_blade)
 	var counter := Vector3(-0.515 - _moving.x * 0.024, 0.426 - _moving.y * 0.021, -0.385 - _moving.z * 0.022)
 	_solve(off, torso.transform * counter + hips.position, Vector3(-1, -1, 0.65), Basis(Vector3.RIGHT, -1.0))
 	var speed: float = hips.position.distance_to(last) / maxf(delta, 0.001) if _started else 0.0
@@ -181,3 +198,14 @@ func _footwork(speed: float, dt: float) -> void:
 		_feet[i].x = hip.x + flat.x
 		_feet[i].z = hip.z + flat.y
 		_solve(legs[i], _feet[i], Vector3(side * 0.29, 0, -1), Basis(Vector3.UP, -side * 0.21))
+
+# Cull the local head. The lighter view also hides the torso and legs.
+# Keep the entire IK chain active in both modes.
+func first_person(full: bool) -> void:
+	head.hide()
+	for node: Node in hips.get_children():
+		if node != torso:
+			(node as Node3D).visible = full
+	for node: Node in torso.get_children():
+		if node is MeshInstance3D or node.name == "OffArm":
+			(node as Node3D).visible = full

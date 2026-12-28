@@ -4,6 +4,7 @@ enum MatchState { MENU, SERVE_PLAYER, SERVE_AI, RALLY, POINT_OVER, MATCH_OVER }
 const HUMAN: int = 0
 const CPU: int = 1
 var state: MatchState = MatchState.MENU
+var practice: bool = false
 var scores: Array[int] = [0, 0]
 var server: int = HUMAN
 var hitter: int = HUMAN
@@ -21,6 +22,8 @@ func start() -> void:
 func prepare() -> void:
 	var total: int = scores[0] + scores[1]
 	server = total % 2 if total >= 20 else (total / 2) % 2
+	if practice:
+		server = CPU
 	state = MatchState.SERVE_PLAYER if server == HUMAN else MatchState.SERVE_AI
 	hitter = server
 	callout = ""
@@ -39,7 +42,7 @@ func finish(side: int, reason: String) -> void:
 	callout = reason
 	winner = side
 	state = MatchState.POINT_OVER
-	if side < 0:
+	if side < 0 or practice:
 		return
 	scores[side] += 1
 	if scores[side] >= 11 and scores[side] - scores[1-side] >= 2:

@@ -75,7 +75,10 @@ func _run() -> void:
 	game.ball.impact.connect(_impact)
 	await physics_frame
 	_check(game.rules.state == State.MENU, "Launch at menu")
-	var play: Vector2 = game.hud._origin() + Vector2(168, 324)
+	var medium: Vector2 = game.hud._origin() + Vector2(166, 232)
+	_button(medium,true)
+	_button(medium,false)
+	var play: Vector2 = game.hud._origin() + Vector2(86, 324)
 	_button(play, true)
 	_button(play, false)
 	_check(game.rules.state == State.SERVE_PLAYER, "Play button starts match")

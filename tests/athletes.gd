@@ -55,6 +55,10 @@ func _framing() -> void:
 	for a: Athlete in [game.player, game.opponent]:
 		_check(a.is_node_ready() and a.legs.size() == 2 and a.grip_mount.get_child_count() > 0, a.name + " rig")
 		var crown: Vector3 = a.head.global_position + Vector3.UP * 0.17
+		if a == game.player:
+			_check(not a.head.visible and a.dominant.tip.is_visible_in_tree(), "Own head hidden, playing hand visible")
+			_check(bounds.has_point(camera.unproject_position(a.grip_mount.global_position)), "Paddle in view")
+			continue
 		_check(bounds.has_point(camera.unproject_position(crown)), a.name + " head visible")
 		for leg in a.legs:
 			var heel: Vector3 = leg.tip.global_position - Vector3.UP * Athlete.SOLE
@@ -88,7 +92,7 @@ func _swings() -> void:
 				stepped = stepped or maxf(left, right) > Athlete.SOLE + 0.02
 				planted = planted and absf(minf(left, right) - Athlete.SOLE) < 0.0001
 	game.paddle.release()
-	_check(error < 0.0001, "Elevated camera projects to the full swing plane")
+	_check(error < 0.0001, "Eye-level camera projects to the full swing plane")
 	_check(locked, "Blue grip, arm lengths, reach and elbow pole across swings")
 	_check(max_change < 0.24, "Elbow stays continuous through direction changes")
 	_check(planted and stepped, "One foot stays planted during side steps")
@@ -98,6 +102,7 @@ func _swings() -> void:
 func _rally() -> void:
 	game.ball.impact.connect(_impact)
 	game.returner.rng.seed = 42
+	game.hud.level = 1
 	game._action(Game.Hud.Action.RESTART)
 	game._press(game.camera.unproject_position(Vector3(0,0.87,1.512)),0)
 	var locked: bool = true
@@ -113,9 +118,7 @@ func _rally() -> void:
 		var ball: Vector3 = game.ball.pos
 		visible = visible and root.get_visible_rect().has_point(game.camera.unproject_position(ball))
 		if ball.z > 0.14 and ball.z < 1.37 and game.ball.vel.z > 0:
-			var head: Vector3 = game.player.head.global_position
-			var nearest: Vector3 = Geometry3D.get_closest_point_to_segment(head, game.camera.global_position, ball)
-			clear = clear and nearest.distance_to(head) > 0.18 and game._ball_mesh.material_override == game._near_skin
+			clear = clear and not game.player.head.visible and game._ball_mesh.material_override == game._near_skin
 	_check(contacts >= 1 and contact_error < 0.12, "Red paddle meets the ball")
 	_check(approached and locked, "Opponent anticipation, IK and recovery")
 	_check(clear and visible, "Incoming ball sightline and rally framing")

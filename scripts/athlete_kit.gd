@@ -13,10 +13,10 @@ var red: bool
 
 func _init(opponent: bool) -> void:
 	red = opponent
-	jersey = _material("e32637" if red else "1156ed")
+	jersey = _material("c72c2f" if red else "1845a0")
 	panel = _material("a8122d" if red else "092d93")
 	accent = _material("ff744a" if red else "36d1fa")
-	skin = _material("bb6943" if red else "eea26d")
+	skin = _material("b77858" if red else "cb865e")
 	hair = _material("271d27" if red else "35262b")
 	shorts = _material("171a27" if red else "101c40")
 	white = _material("f6faff")
@@ -41,8 +41,8 @@ func _part(parent: Node3D, mesh: PrimitiveMesh, at: Vector3, mat: StandardMateri
 
 func _oval(parent: Node3D, at: Vector3, radii: Vector3, mat: StandardMaterial3D) -> MeshInstance3D:
 	var mesh := SphereMesh.new()
-	mesh.radial_segments = 12
-	mesh.rings = 6
+	mesh.radial_segments = 20
+	mesh.rings = 10
 	var part: MeshInstance3D = _part(parent, mesh, at, mat)
 	part.scale = radii * 2.0
 	return part
@@ -52,7 +52,7 @@ func _taper(parent: Node3D, y: float, h: float, top: float, bottom: float, mat: 
 	mesh.top_radius = top
 	mesh.bottom_radius = bottom
 	mesh.height = h
-	mesh.radial_segments = 12
+	mesh.radial_segments = 20
 	mesh.rings = 0
 	var part: MeshInstance3D = _part(parent, mesh, Vector3.UP * y, mat)
 	part.scale.z = depth
@@ -70,6 +70,8 @@ func body(hips: Node3D, torso: Node3D, head: Node3D) -> void:
 	_taper(torso, 0.093, 0.021, 0.167, 0.165, panel, 0.68)
 	_taper(torso, 0.114, 0.012, 0.17, 0.169, accent, 0.68)
 	_oval(torso, Vector3(0, 0.431, 0), Vector3(0.228, 0.099, 0.142), jersey)
+	if not red:
+		return
 	_taper(torso, 0.538, 0.131, 0.063, 0.072, skin)
 	_taper(torso, 0.515, 0.025, 0.082, 0.097, white)
 	# Sewn chest badge and angled back number.
@@ -80,21 +82,21 @@ func body(hips: Node3D, torso: Node3D, head: Node3D) -> void:
 	_face(head)
 
 func _face(head: Node3D) -> void:
-	_oval(head, Vector3.ZERO, Vector3(0.111, 0.135, 0.122), skin)
-	_oval(head, Vector3(0, -0.051, -0.023), Vector3(0.092, 0.082, 0.097), skin)
-	_oval(head, Vector3(0, 0.062, 0.016), Vector3(0.124, 0.105, 0.135), hair)
-	_oval(head, Vector3(0, 0.012, 0.077), Vector3(0.11, 0.098, 0.071), hair)
-	_oval(head, Vector3(0.015, 0.113, -0.028), Vector3(0.104, 0.055, 0.111), hair).rotation.z = 0.27
-	_taper(head, 0.048, 0.034, 0.128, 0.125, white, 1.16).position.z = 0.016
-	_taper(head, 0.045, 0.009, 0.129, 0.128, jersey, 1.16).position.z = 0.016
-	_oval(head, Vector3(0, -0.031, -0.12), Vector3(0.016, 0.019, 0.018), skin)
-	_box(head, Vector3(0, -0.073, -0.116), Vector3(0.037, 0.006, 0.006), hair)
+	_oval(head, Vector3.ZERO, Vector3(0.093, 0.129, 0.112), skin)
+	_oval(head, Vector3(0, -0.051, -0.023), Vector3(0.078, 0.077, 0.088), skin)
+	_oval(head, Vector3(0, 0.062, 0.016), Vector3(0.105, 0.088, 0.119), hair)
+	_oval(head, Vector3(0, 0.012, 0.077), Vector3(0.092, 0.093, 0.051), hair)
+	_oval(head, Vector3(0.015, 0.113, -0.028), Vector3(0.088, 0.042, 0.092), hair).rotation.z = 0.27
+	_taper(head, 0.048, 0.034, 0.106, 0.105, white, 1.16).position.z = 0.016
+	_taper(head, 0.045, 0.009, 0.107, 0.106, jersey, 1.16).position.z = 0.016
+	_oval(head, Vector3(0, -0.028, -0.109), Vector3(0.012, 0.023, 0.016), skin)
+	_box(head, Vector3(0, -0.062, -0.109), Vector3(0.037, 0.006, 0.006), hair)
 	for side: float in [-1.0, 1.0]:
-		_oval(head, Vector3(side * 0.109, -0.02, 0), Vector3(0.021, 0.034, 0.022), skin)
-		_oval(head, Vector3(side * 0.045, -0.011, -0.112), Vector3(0.011, 0.014, 0.009), hair)
-		_box(head, Vector3(side * 0.044, 0.012, -0.115), Vector3(0.045, 0.01, 0.009), hair).rotation.z = side * 0.16
+		_oval(head, Vector3(side * 0.093, -0.02, 0), Vector3(0.021, 0.034, 0.022), skin)
+		_oval(head, Vector3(side * 0.034, -0.011, -0.103), Vector3(0.012, 0.005, 0.005), hair)
+		_box(head, Vector3(side * 0.034, 0.005, -0.103), Vector3(0.034, 0.006, 0.006), hair).rotation.z = side * 0.16
 
-func arm(upper: Node3D, lower: Node3D, hand: Node3D, a: float, b: float) -> void:
+func arm(upper: Node3D, lower: Node3D, hand: Node3D, a: float, b: float, holding: bool) -> void:
 	_oval(upper, Vector3.ZERO, Vector3(0.087, 0.085, 0.086), panel)
 	_taper(upper, -0.081, 0.17, 0.086, 0.073, jersey)
 	_taper(upper, -0.138, 0.013, 0.079, 0.077, accent)
@@ -105,6 +107,18 @@ func arm(upper: Node3D, lower: Node3D, hand: Node3D, a: float, b: float) -> void
 	_taper(lower, -(b + 0.07) / 2, b - 0.13, 0.056, 0.033, skin)
 	_taper(lower, -b + 0.07, 0.067, 0.045, 0.042, white)
 	_taper(lower, -b + 0.065, 0.017, 0.046, 0.045, jersey)
+	if holding:
+		# Shakehand grip, three curled fingers around the wood, index on rubber.
+		var crease: StandardMaterial3D = _material("96543b" if red else "b47250")
+		_oval(hand,Vector3(0.026,-0.003,0.018),Vector3(0.037,0.048,0.031),skin)
+		_oval(hand,Vector3(0.01,0.008,-0.022),Vector3(0.038,0.039,0.023),skin)
+		for i in range(3):
+			var y: float = 0.013-i*0.019
+			_oval(hand,Vector3(-0.016,y,-0.004),Vector3(0.018,0.012,0.024),crease)
+			_oval(hand,Vector3(-0.004,y,0.018),Vector3(0.027,0.011,0.011),skin).rotation.z = 0.15
+		_oval(hand,Vector3(-0.008,0.054,0.018),Vector3(0.049,0.011,0.012),skin).rotation.z = -0.34
+		_oval(hand,Vector3(0.003,0.036,-0.019),Vector3(0.016,0.036,0.014),skin).rotation.z = 0.58
+		return
 	var palm := CapsuleMesh.new()
 	palm.radius = 0.047
 	palm.height = 0.119

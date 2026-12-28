@@ -173,20 +173,45 @@ func _bounce(n: Vector3, restitution: float, friction: float, surface: Vector3) 
 
 func _strike() -> void:
 	var brush: Vector3 = paddle.swing
+	var incoming: Vector3 = vel
+	var in_spin: Vector3 = omega
 	var approach: float = maxf(brush.dot(_normal), _blade_speed.dot(_normal))
 	_bounce(_normal, 0.86, 0.80, brush.slide(_normal) + _normal * approach)
-	if _normal.z > -0.6:
+	if _normal.z > -0.55:
 		return
-	# An upward brush on the back of an outgoing (-Z) ball creates -X spin.
-	omega += Vector3(-brush.y, brush.x, 0) * 38.0
-	omega = omega.limit_length(620.0)
+	# Semi-simulation. Blend the rubber contact impulse with the wrist brush.
+	# A vertical brush adds X rotation. Lateral slip adds Y rotation.
+	var up: float = clampf(brush.y,-5.5,5.5)
+	var across: float = clampf(brush.x,-6.0,6.0)
+	var topspin: float = clampf(-up*62.0 + omega.x*0.20, -410,410)
+	# Above shoulder-height drives the blade hits through the ball.
+	var smash: float = smoothstep(1.11,1.26,pos.y)*smoothstep(2.5,4.35,up)
+	topspin *= 1.0 - 0.77*smash
+	var sidespin: float = clampf(across*49.0 + omega.y*0.25,-350,350)
+	omega = Vector3(topspin,sidespin,omega.z*0.24)
+	var base: float = 3.72 + minf(absf(incoming.z),9.0)*0.35
 	var forward: float = maxf(0.0, -brush.z)
-	var power: float = clampf(-vel.z + 2.4 + forward * 0.43, 4.6, 16.0)
+	var punch: float = maxf(0.0,approach-forward) if brush.is_zero_approx() and paddle.correction.is_zero_approx() else 0.0
+	var power: float = clampf(base + forward*1.97 + absf(across)*0.48 + punch*1.1,3.4,14.8)
+	# Slow negative strokes absorb pace for a short push. A brisk slice
+	# accelerates the ball again, with a more open blade and stronger cut.
+	if up < 0.0:
+		power = clampf(base - minf(-up,0.85)*1.0 + maxf(-up-0.85,0.0)*0.86,3.55,10.0)
+	var short_touch: float = smoothstep(0.0,0.9,-up)*(1.0-smoothstep(1.0,2.3,-up))
+	var lob: float = smoothstep(0.09,0.148,paddle.trim)*smoothstep(0.65,1.35,up)
+	power = lerpf(power+1.9*smash,3.18,lob)
+	var depth: float = 0.88 - 0.35*short_touch - 0.16*lob
+	var distance: float = pos.z+depth
+	# Approximate the drag-corrected launch angle in distance coordinates.
+	# The ball is free after contact, including all spin, drag and net tests.
+	var loft: float = (0.78-pos.y)*power/distance
+	loft += 4.905*distance*(1.0+0.076*distance)/power - 0.5*MAGNUS*topspin*distance
+	var spin_lift: float = clampf(in_spin.x*0.0028,-0.68,0.68)
+	var pitch_delta: float = _normal.y - sin(0.115 - brush.y*0.043)
+	var error: float = vel.y - loft
+	var control: float = 1.0-assist
+	vel.y = loft + (error*0.19*control + pitch_delta*power*0.68)*(1.0-lob)
+	vel.y += spin_lift*(0.30+0.50*control)
+	var outgoing: float = _normal.x*power*0.90 + across*0.45 + vel.x*0.15 + in_spin.y*0.0016
+	vel.x = lerpf(outgoing,-pos.x*power/distance,assist*0.29)
 	vel.z = -power
-	# Bias elevation towards a deep landing and soften lateral errors.
-	var flight: float = (pos.z + 1.0) * 1.14 / power
-	var lift: float = 9.81 - MAGNUS * omega.x * power
-	var elevation: float = (D.HEIGHT + D.RADIUS - pos.y) / flight + 0.49 * lift * flight
-	var cut_lift: float = clampf((-brush.y - 0.8) * 0.62, 0.0, 2.55)
-	vel.y = lerpf(vel.y + 0.68 + cut_lift, elevation, assist)
-	vel.x = lerpf(vel.x, -pos.x / flight, assist * 0.52)

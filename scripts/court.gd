@@ -18,7 +18,7 @@ func _light() -> void:
 	env.background_color = Color("17242f")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("eef5ff")
-	env.ambient_light_energy = 0.50
+	env.ambient_light_energy = 0.41
 	env.ssao_enabled = false
 	env.ssil_enabled = false
 	env.sdfgi_enabled = false
@@ -27,8 +27,8 @@ func _light() -> void:
 	world.environment = env
 	add_child(world)
 	var key := DirectionalLight3D.new()
-	key.rotation_degrees = Vector3(-59, -32, 0)
-	key.light_energy = 0.90
+	key.rotation_degrees = Vector3(-51, -37, 0)
+	key.light_energy = 0.88
 	key.shadow_enabled = false
 	add_child(key)
 
@@ -105,8 +105,43 @@ func _surface(color: Color, edge: float, grain: float) -> StandardMaterial3D:
 	mat.albedo_texture = ImageTexture.create_from_image(data)
 	return mat
 
+# Repeated pools of light baked into the end wall. No per-pixel lights.
+func _wall() -> void:
+	var sheet := Image.create(256,128,false,Image.FORMAT_RGB8)
+	for y in range(128):
+		for x in range(256):
+			var uv := Vector2(x/255.0,y/127.0)
+			var d: float = absf(uv.x-0.5)
+			var cone: float = exp(-d*d/(0.003+0.15*uv.y))*exp(-2.1*uv.y)
+			var v: float = 0.30+0.67*cone
+			if x%9<2:
+				v *= 0.64
+			sheet.set_pixel(x,y,Color(v,v,v))
+	sheet.generate_mipmaps()
+	var wall: StandardMaterial3D = material(Color("718190"),true)
+	wall.albedo_texture = ImageTexture.create_from_image(sheet)
+	var beam: StandardMaterial3D = material(Color("1d2834"))
+	var bulb: StandardMaterial3D = material(Color("d3e6ee"),true)
+	var trim: StandardMaterial3D = material(Color("768898"))
+	for i in range(-5,6):
+		var x: float = 2.2*i
+		var panel: MeshInstance3D = _plane(self,Vector3(x,1.74,-5.13),Vector2(2.19,1.91),wall)
+		panel.rotation.x = PI/2
+		box(Vector3(x,2.63,-5.01),Vector3(1.24,0.07,0.16),beam)
+		box(Vector3(x,2.595,-4.92),Vector3(1.1,0.026,0.03),bulb)
+		box(Vector3(x+1.1,1.76,-5.05),Vector3(0.042,1.94,0.09),beam)
+	box(Vector3(0,0.79,-5.05),Vector3(22,0.028,0.09),trim)
+	box(Vector3(0,2.72,-5.05),Vector3(22,0.15,0.28),beam)
+	for side: float in [-1.0,1.0]:
+		var barrier: StandardMaterial3D = _surface(Color("184460"),0.54,0.015)
+		for i in range(3):
+			var z: float = -3.95+2.13*i
+			box(Vector3(side*2.65,0.36,z),Vector3(0.045,0.72,2.10),barrier)
+			box(Vector3(side*2.65,0.722,z),Vector3(0.055,0.012,2.11),trim)
+
 func _hall() -> void:
-	_plane(self, Vector3.ZERO, Vector2(13, 13), _surface(Color("394e62"), 0.15, 0.035))
+	_wall()
+	_plane(self, Vector3.ZERO, Vector2(13, 13), _surface(Color("526271"), 0.15, 0.035))
 	var line: StandardMaterial3D = material(Color("405466"))
 	var dark: StandardMaterial3D = material(Color("111b28"))
 	var seam: StandardMaterial3D = material(Color("192938"))
@@ -132,7 +167,7 @@ func _table() -> void:
 	var stripe: StandardMaterial3D = material(Color("54cdfa"))
 	var paint: StandardMaterial3D = material(WHITE)
 	box(D.TOP_CENTER, D.TOP_HALF * 2, material(Color("104e85")))
-	_plane(self, Vector3(0, D.HEIGHT + 0.0001, 0), Vector2(D.WIDTH, D.LENGTH), _surface(Color("1085db"), 0.64, 0.017))
+	_plane(self, Vector3(0, D.HEIGHT + 0.0001, 0), Vector2(D.WIDTH, D.LENGTH), _surface(Color("2275a6"), 0.64, 0.017))
 	# Coplanar markings share the edges without overlapping at the corners.
 	var y: float = D.HEIGHT + 0.00055
 	# Mipmapping preserves the 3 mm stripe when it projects below one pixel.
@@ -186,13 +221,15 @@ func _net() -> void:
 		box(Vector3(x, 0.908, 0), Vector3(0.024, 0.013, 0.025), white)
 		box(Vector3(side * 0.835, 0.717, 0), Vector3(0.185, 0.028, 0.046), post)
 
-func build_paddle(parent: Node3D) -> void:
+func build_paddle(parent: Node3D) -> Array[MeshInstance3D]:
 	var wood: StandardMaterial3D = material(Color("ebb77f"))
 	var grip: StandardMaterial3D = material(Color("273041"))
-	var rubber: StandardMaterial3D = _surface(Color("ff3948"), 0.62, 0.036)
+	var rubber: StandardMaterial3D = _surface(Color("bc2433"), 0.72, 0.07)
 	disk(parent, Vector3.ZERO, D.BLADE_RADIUS, 0.008, wood).rotation.x = PI / 2.0
-	disk(parent, Vector3(0, 0, 0.0055), D.BLADE_RADIUS, 0.003, rubber).rotation.x = PI / 2.0
-	disk(parent, Vector3(0, 0, -0.0055), D.BLADE_RADIUS, 0.003, material(INK)).rotation.x = PI / 2.0
+	var near_face: MeshInstance3D = disk(parent, Vector3(0, 0, 0.0055), D.BLADE_RADIUS, 0.003, rubber)
+	near_face.rotation.x = PI / 2.0
+	var far_face: MeshInstance3D = disk(parent, Vector3(0, 0, -0.0055), D.BLADE_RADIUS, 0.003, material(INK))
+	far_face.rotation.x = PI / 2.0
 	for i in range(3):
 		var at := Vector3(-0.005 + i * 0.005, -0.05, 0.0072)
 		box(at, Vector3(0.0032, 0.009, 0.0003), material(Color("a41e32")), parent).rotation.z = -0.4
@@ -200,6 +237,7 @@ func build_paddle(parent: Node3D) -> void:
 	box(Vector3(0, -0.126, 0.002), Vector3(0.025, 0.111, 0.024), grip, parent)
 	box(Vector3(0, -0.126, 0.014), Vector3(0.004, 0.109, 0.001), wood, parent)
 	box(Vector3(0, -0.165, 0.002), Vector3(0.0315, 0.006, 0.026), material(LIME), parent)
+	return [near_face,far_face]
 
 func build_ball(parent: Node3D, skin: StandardMaterial3D) -> MeshInstance3D:
 	var sphere := SphereMesh.new()

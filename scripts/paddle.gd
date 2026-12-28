@@ -11,14 +11,18 @@ var swing := Vector3.ZERO
 var _target := REST
 var _samples: Array[Vector3] = []
 var _cursor: int = 0
+var _manual := REST
 var _last_sample := REST
+var correction := Vector3.ZERO
+var trim: float = 0.0
+var backhand: bool = false
 var _sample_time: float = 0.0
 var _last_pointer := Vector2.ZERO
 var _tracking: bool = false
 
 func _ready() -> void:
 	position = REST
-	rotation = Vector3(0.115, 0, 0.48)
+	rotation = Vector3(0.115, 0, -0.65)
 	previous = transform
 	_samples.resize(SAMPLE_COUNT)
 	_samples.fill(Vector3.ZERO)
@@ -40,27 +44,32 @@ func aim_on_plane(x: float, height: float) -> void:
 func release() -> void:
 	_tracking = false
 
-# Sample displacement once per rendered frame, including frames with no input.
-# Reproject while dragging to account for camera motion.
+# Four 1/60 s windows keep the stroke length independent of monitor Hz.
+# Measure only player movement. Contact assistance cannot add spin or power.
 func sample(camera: Camera3D) -> void:
 	if _tracking:
 		point(camera, _last_pointer)
-	if _sample_time <= 0.0:
-		return
-	_samples[_cursor] = ((position - _last_sample) / _sample_time).limit_length(MAX_SPEED)
-	_cursor = (_cursor + 1) % SAMPLE_COUNT
-	_last_sample = position
-	_sample_time = 0.0
-	swing = Vector3.ZERO
-	for v in _samples:
-		swing += v / float(SAMPLE_COUNT)
 
 func advance(dt: float) -> void:
 	previous = transform
+	_manual = _manual.move_toward(_target, MAX_SPEED * dt)
+	position = position.move_toward(_manual + correction, MAX_SPEED * dt)
 	_sample_time += dt
-	position = position.move_toward(_target, MAX_SPEED * dt)
-	# Face points down the -Z axis. Close the blade on a fast upward brush.
-	var pitch: float = clampf(0.115 - swing.y * 0.043, -0.17, 0.29)
-	var yaw: float = clampf(position.x * 0.14 - swing.x * 0.026, -0.30, 0.30)
-	var roll: float = 0.48 - swing.x * 0.034
-	rotation = rotation.lerp(Vector3(pitch, yaw, roll), 1.0 - exp(-39.0 * dt))
+	var span: float = 1.0/60
+	# Include the newest partial window and the rest of the oldest window.
+	var current: Vector3 = (_manual - _last_sample)/span
+	swing = Vector3.ZERO
+	for v in _samples:
+		swing += v / float(SAMPLE_COUNT)
+	swing += (current - _samples[_cursor]*(_sample_time/span))/float(SAMPLE_COUNT)
+	if _sample_time >= span-0.00001:
+		_samples[_cursor] = current
+		_cursor = (_cursor+1)%SAMPLE_COUNT
+		_last_sample = _manual
+		_sample_time = 0.0
+	if absf(position.x)>0.062:
+		backhand = position.x < 0.0
+	var pitch: float = clampf(0.115 - swing.y * 0.043 + trim, -0.28, 0.39)
+	var yaw: float = clampf(position.x * 0.23 - swing.x * 0.052, -0.37, 0.37)
+	var roll: float = (0.88 if backhand else -0.70) - swing.x * 0.042
+	rotation = rotation.lerp(Vector3(pitch, yaw, roll), 1.0 - exp(-33.0 * dt))
