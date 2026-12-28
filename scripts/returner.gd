@@ -50,7 +50,7 @@ func _predict(live: Ball) -> void:
 	probe.impact.connect(_count)
 	_bounces = 0
 	for tick in range(1, 289):
-		probe._physics_process(DT)
+		probe.advance(DT)
 		if not probe.active or probe.vel.z >= 0 or _bounces > _needed:
 			break
 		if _bounces == _needed and probe.pos.z <= -1.29 and probe.pos.y > 0.83:

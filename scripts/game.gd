@@ -54,7 +54,6 @@ func _ready() -> void:
 	_red_shadows = court.athlete_shadows(opponent)
 	_pose_athletes(0.0)
 	# Drive one solver tick here, after both paddles have advanced.
-	ball.set_physics_process(false)
 	ball.assist = aim_assist
 	ball.reset_ball()
 	ball.impact.connect(_on_impact)
@@ -102,6 +101,11 @@ func _physics_process(delta: float) -> void:
 		if elapsed >= 1.15:
 			_prepare()
 		return
+	if hud.quick_serve:
+		# Follow the same swing plane and speed limit as a manual drag.
+		var stroke: float = clampf((ball._age - 0.445) / 0.085, 0.0, 1.0)
+		paddle.aim_on_plane(0.0, lerpf(0.87, 1.04, stroke))
+		_swiped = stroke > 0.0
 	paddle.advance(delta)
 	returner.drive(ball, delta)
 	if rules.state == State.SERVE_AI and not hud.tossed and elapsed >= 1.1:
@@ -116,7 +120,7 @@ func _physics_process(delta: float) -> void:
 	var rally: bool = rules.state == State.RALLY
 	ball.paddle = paddle if (rally and rules.hitter == 1) or (not rally and rules.server == 0 and falling and _swiped) else null
 	ball.rival = returner if (rally and rules.hitter == 0) or (not rally and rules.server == 1 and falling) else null
-	ball._physics_process(delta)
+	ball.advance(delta)
 	if ball.active:
 		feedback.record(ball.pos)
 	if ball.active and rules.state == State.RALLY and not rules.received:
@@ -185,6 +189,7 @@ func _prepare() -> void:
 	rules.prepare()
 	elapsed = 0
 	hud.tossed = false
+	hud.quick_serve = false
 	_swiped = false
 	_release(_drag_id)
 	ball.reset_ball()
@@ -231,6 +236,7 @@ func _on_impact(kind: Ball.Hit, speed: float) -> void:
 			if rules.state == State.RALLY:
 				if serving:
 					_service_stroke(side)
+					hud.quick_serve = false
 				elif side == 1:
 					returner.return_ball(ball, paddle.position.x)
 				if side == 0:
@@ -273,6 +279,10 @@ func _action(action: Hud.Action) -> void:
 			returner.level = hud.level
 			rules.start()
 			_prepare()
+		Hud.Action.QUICK_SERVE:
+			if rules.state == State.SERVE_PLAYER and not hud.paused and not hud.tossed:
+				hud.quick_serve = true
+				_toss()
 		Hud.Action.MUTE:
 			sounds.toggle()
 			hud.muted = sounds.muted
@@ -332,8 +342,8 @@ func _input(event: InputEvent) -> void:
 			KEY_SPACE, KEY_ENTER:
 				if rules.state == State.MENU:
 					_action(Hud.Action.PLAY)
-				elif not hud.paused and rules.state == State.SERVE_PLAYER:
-					_toss()
+				else:
+					_action(Hud.Action.QUICK_SERVE)
 			KEY_M: _action(Hud.Action.MUTE)
 			KEY_C: _action(Hud.Action.COLOR)
 			KEY_H, KEY_F3: _action(Hud.Action.DEBUG)

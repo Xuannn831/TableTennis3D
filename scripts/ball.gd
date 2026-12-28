@@ -44,7 +44,8 @@ func launch(start: Vector3, velocity: Vector3, spin: Vector3) -> void:
 	_age = 0.0
 	_last_net = -1.0
 
-func _physics_process(delta: float) -> void:
+# The match advances this once per tick. A Godot callback here would double-step live play.
+func advance(delta: float) -> void:
 	if not active:
 		return
 	_age += delta

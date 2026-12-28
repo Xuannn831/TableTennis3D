@@ -6,14 +6,16 @@ Open this folder's `project.godot` in Godot 4.2 or newer and press **F5**. The s
 
 Select Easy, Medium or Hard and press **Play**. Blue serves first. A lime dot identifies the server. The match is one game to 11, win by two. Service changes every two points, then every point from 10–10. A net clip on an otherwise valid serve replays the point with the same server.
 
-**Your first serve** — Press just below the waiting ball and hold. Wait until it passes the top of its toss, then drag a short distance up through the falling ball. At 1280 × 720, try starting near (542, 410) and moving toward (536, 365) about half a second after pressing. A sideways brush adds sidespin. A missed toss costs a point.
+**Your first serve** — Press **Space** or select **Quick serve**. Your paddle will toss and strike automatically. Hold the left mouse button and move the paddle into the path of the returning ball after it bounces on your side.
+
+**Manual serve** — Press just below the waiting ball and hold. Wait until it passes the top of its toss, then drag a short distance up through the falling ball. At 1280 × 720, try starting near (542, 410) and moving toward (536, 365) about half a second after pressing. A sideways brush adds sidespin. A missed toss costs a point.
 
 | Input | Action |
 | --- | --- |
 | Left drag or one finger | Move the paddle and swing |
 | Up or down stroke | Add topspin or backspin |
 | Lateral stroke | Aim across the table and add sidespin |
-| Space or Enter | Start from the menu or toss during your serve |
+| Space or Enter | Start from the menu or use Quick serve before a toss |
 | Esc or Pause | Pause, resume, restart or adjust sensitivity and aim assist |
 | C | Switch the ball between orange and white |
 | M or Mute | Toggle all effects and point chimes, including while paused |
@@ -57,12 +59,13 @@ godot --headless --script res://tests/verify.gd
 godot --headless --script res://tests/athletes.gd
 godot --headless --script res://tests/match.gd
 godot --headless --script res://tests/feedback.gd
+godot --headless --fixed-fps 60 --script res://tests/live.gd
 ```
 
-The tests cover ball physics, controls, both IK rigs, camera projection, AI paddle contact and movement limits, serving, scoring, pause and restart. A failed check returns a nonzero exit status. Headless tests do not measure rendering performance.
+The tests cover ball physics, controls, both IK rigs, camera projection, AI paddle contact and movement limits, serving, scoring, pause and restart. The live test runs the main scene using Godot's scheduler and sends mouse, touch and keyboard input through the viewport. A failed check returns a nonzero exit status. Headless tests do not measure rendering performance.
 
 ## Impact feedback
 
 The trail is white for flat shots, orange-red for topspin, cyan for backspin and violet for sidespin. Hard strokes can pause the simulation for 6–9 ticks (25–37.5 ms). Camera offsets decay independently. Ripples and sparks use fixed pools, and the six PCM sounds are synthesized at startup.
 
-The Windows Desktop preset targets 64-bit Windows with a separate PCK. It requires the matching Godot Windows export templates.
+The Windows Desktop preset embeds the PCK into a single 64-bit Windows executable. It requires the matching Godot Windows export templates.

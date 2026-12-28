@@ -25,7 +25,7 @@ func _record(kind: int, _speed: float) -> void:
 func _shot(b: Ball, origin: Vector3, v: Vector3, w: Vector3 = Vector3.ZERO) -> void:
 	events.clear()
 	b.launch(origin, v, w)
-	b._physics_process(DT)
+	b.advance(DT)
 
 func _air(b: Ball) -> void:
 	var origin := Vector3(0, 1.2, 0)

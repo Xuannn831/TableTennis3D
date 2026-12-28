@@ -7,7 +7,7 @@ const DARK := Color("0a141fee")
 const Rules := preload("res://scripts/rules.gd")
 const State := Rules.MatchState
 const LEVELS: Array[String] = ["Easy","Medium","Hard"]
-enum Action { NONE, PLAY, PAUSE, RESTART, MENU, COLOR, DEBUG, CONTROL, MUTE }
+enum Action { NONE, PLAY, PAUSE, RESTART, MENU, COLOR, DEBUG, CONTROL, MUTE, QUICK_SERVE }
 var rules: Rules
 var level: int = 1
 var muted: bool = false
@@ -15,6 +15,7 @@ var paused: bool = false
 var orange: bool = false
 var stats: bool = false
 var tossed: bool = false
+var quick_serve: bool = false
 var sensitivity: float = 1.0
 var assist: float = 0.32
 var sliding: int = -1
@@ -53,6 +54,9 @@ func _center(at: Vector2, value: String, height: int, color: Color) -> void:
 
 func _origin() -> Vector2:
 	return Vector2(size.x - 382, roundf(size.y * 0.5 - 192))
+
+func _serve_button() -> Rect2:
+	return Rect2(size.x - 341, size.y - 81, 311, 51)
 
 func _button(rect: Rect2, caption: String, selected: bool = false) -> void:
 	_panel(rect, LIME if selected else Color("213347"), 9)
@@ -112,7 +116,14 @@ func _draw() -> void:
 		_text(Vector2(40,150),readout.get_slice("\n",1),15,LIME)
 	var hint: String = rules.callout
 	if rules.state == State.SERVE_PLAYER:
-		hint = "Drag through the falling ball" if tossed else "Your serve    ·    Tap to toss"
+		if not tossed:
+			_panel(Rect2(size.x-341, size.y-137, 311, 50), DARK)
+			_center(Vector2(size.x-186, size.y-106), "Tap the court to toss manually", 16, WHITE)
+			_button(_serve_button(), "Quick serve    ·    Space", true)
+			return
+		hint = "Hold and drag to return" if quick_serve else "Drag through the falling ball"
+	elif rules.state == State.RALLY and rules.service:
+		hint = "Hold and drag to return"
 	elif rules.state == State.SERVE_AI:
 		hint = "AI serving"
 	elif rules.state == State.POINT_OVER and rules.winner >= 0:
@@ -162,4 +173,6 @@ func action_at(pixel: Vector2) -> Action:
 		return Action.MUTE
 	if Rect2(size.x-138,24,114,44).has_point(pixel):
 		return Action.PAUSE
+	if rules.state == State.SERVE_PLAYER and not tossed and _serve_button().has_point(pixel):
+		return Action.QUICK_SERVE
 	return Action.NONE

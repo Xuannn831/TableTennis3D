@@ -31,8 +31,11 @@ func point(camera: Camera3D, pixel: Vector2) -> void:
 	var normal := Vector3(0, SLOPE, 1)
 	var depth: float = normal.dot(REST - origin) / minf(-0.01, normal.dot(ray))
 	var hit: Vector3 = origin + ray * depth
-	var y: float = clampf(hit.y, 0.866, 1.53)
-	_target = Vector3(clampf(hit.x, -1.03, 1.03), y, REST.z - SLOPE * (y - REST.y))
+	aim_on_plane(hit.x, hit.y)
+
+func aim_on_plane(x: float, height: float) -> void:
+	var y: float = clampf(height, 0.866, 1.53)
+	_target = Vector3(clampf(x, -1.03, 1.03), y, REST.z - SLOPE * (y - REST.y))
 
 func release() -> void:
 	_tracking = false
