@@ -1,5 +1,8 @@
 RALLY   /   TABLE TENNIS     •     FIRST PERSON
 
+默认简体中文。在主菜单或暂停菜单点 English 切换语言，选择会自动保存。
+按 F11 或点击「全屏」切换全屏与窗口。
+Use the English button to switch languages and F11 to toggle fullscreen.
 Windows 64 位版
 解压到新文件夹，双击 TableTennis3D.exe。程序已内嵌游戏数据。
 

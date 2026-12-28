@@ -332,6 +332,11 @@ func _action(action: Hud.Action) -> void:
 				paddle.release()
 				hud.quick_serve = true
 				_toss()
+		Hud.Action.LANGUAGE:
+			hud.toggle_language()
+		Hud.Action.FULLSCREEN:
+			var window := get_window()
+			window.mode = Window.MODE_WINDOWED if hud.is_fullscreen() else Window.MODE_FULLSCREEN
 		Hud.Action.MODE:
 			hud.relative = not hud.relative
 			_sync_mouse()
@@ -435,6 +440,7 @@ func _input(event: InputEvent) -> void:
 		if not key.pressed or key.echo:
 			return
 		match key.keycode:
+			KEY_F11: _action(Hud.Action.FULLSCREEN)
 			KEY_SPACE, KEY_ENTER:
 				if rules.state == State.MENU:
 					_action(Hud.Action.PLAY)

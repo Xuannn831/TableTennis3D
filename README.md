@@ -1,6 +1,6 @@
 # Rally · First person
 
-Open project.godot in Godot 4.2 or later and press F5. The scene is assembled at runtime. No downloads, plugins or add-ons are needed. See [Quick start in Chinese and English](docs/Quickstart.txt).
+Open project.godot in Godot 4.2 or later and press F5. The scene is assembled at runtime. Simplified Chinese is the default. Select English from the menu or pause panel to switch. Press F11 to toggle fullscreen. The bundled Noto Sans CJK SC subset is licensed under the SIL Open Font License in fonts/OFL.txt. See [Quick start in Chinese and English](docs/Quickstart.txt).
 
 ## Play
 
@@ -58,7 +58,7 @@ godot --disable-vsync --resolution 1280x720 -s tests/rallies.gd -- bench
 
 Flight and stroke logs are saved as flight.csv and strokes.csv under Godot's user data directory. The stroke fixture uses a real viewport pointer sequence and a reproducible post-bounce ball. The rally driver uses viewport inputs and reads the on-screen aid with a programmed delay. It does not set ball velocity. Match mode introduces deliberate position errors. Results do not measure human skill.
 
-For the Windows Desktop preset install matching export templates, create a build directory and run the command below. The EXE embeds the game data. Copy docs/Quickstart.txt to build/README.txt for distribution.
+For the Windows Desktop preset install matching export templates, create a build directory and run the command below. The EXE embeds the game data. Copy docs/Quickstart.txt to build/README.txt and fonts/OFL.txt to build/OFL.txt for distribution.
 
 ```sh
 godot --headless --export-release "Windows Desktop" build/TableTennis3D.exe

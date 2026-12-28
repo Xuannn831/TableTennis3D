@@ -7,7 +7,9 @@ const DARK := Color("0a141fee")
 const Rules := preload("res://scripts/rules.gd")
 const State := Rules.MatchState
 const LEVELS: Array[String] = ["Easy","Medium","Hard"]
-enum Action { NONE, PLAY, PAUSE, RESTART, MENU, COLOR, DEBUG, CONTROL, MUTE, QUICK_SERVE, MODE, GUIDES, BODY, PERFORMANCE, PRACTICE }
+enum Action { NONE, PLAY, PAUSE, RESTART, MENU, COLOR, DEBUG, CONTROL, MUTE, QUICK_SERVE, MODE, GUIDES, BODY, PERFORMANCE, PRACTICE, LANGUAGE, FULLSCREEN }
+const Chinese := preload("res://scripts/chinese.gd")
+var chinese: bool = true
 var rules: Rules
 var level: int = 0
 var muted: bool = false
@@ -39,7 +41,16 @@ var _panels: Array[StyleBoxFlat] = []
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_font = ThemeDB.fallback_font
+	var font_path: String = "res://fonts/RallySC.otf"
+	if not FileAccess.file_exists(font_path):
+		_font = load(font_path) as FontFile
+	else:
+		var raw := FontFile.new()
+		raw.data = FileAccess.get_file_as_bytes(font_path)
+		_font = raw
+	var settings := ConfigFile.new()
+	if settings.load("user://display.cfg") == OK:
+		chinese = settings.get_value("ui","chinese",true) == true
 	_bold = FontVariation.new()
 	_bold.base_font = _font
 	_bold.variation_embolden = 0.72
@@ -58,11 +69,30 @@ func _panel(rect: Rect2, color: Color, radius: int = 12) -> void:
 	draw_style_box(style, rect)
 
 func _text(at: Vector2, value: String, height: int, color: Color = WHITE, bold: bool = false) -> void:
-	draw_string(_bold if bold else _font, at, value, HORIZONTAL_ALIGNMENT_LEFT, -1, height, color)
+	var label: String = Chinese.translate(value) if chinese else value
+	var face: Font = _bold if bold else _font
+	face.draw_string(get_canvas_item(),at,label,HORIZONTAL_ALIGNMENT_LEFT,-1,_size(height),color)
+
+func _size(height: int) -> int:
+	return maxi(17,height+1) if chinese and height<=19 else height
 
 func _center(at: Vector2, value: String, height: int, color: Color) -> void:
-	var width: float = _font.get_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, -1, height).x
-	_text(at - Vector2(roundf(width * 0.5), 0), value, height, color)
+	var label: String = Chinese.translate(value) if chinese else value
+	var width: float = _font.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,_size(height)).x
+	_text(at-Vector2(roundf(width*0.5),0),value,height,color)
+
+func toggle_language() -> void:
+	chinese = not chinese
+	var settings := ConfigFile.new()
+	settings.set_value("ui","chinese",chinese)
+	settings.save("user://display.cfg")
+	queue_redraw()
+
+func _display_button(index: int) -> Rect2:
+	return Rect2(_origin()+Vector2(index*172,397),Vector2(164,46))
+
+func is_fullscreen() -> bool:
+	return get_window().mode in [Window.MODE_FULLSCREEN,Window.MODE_EXCLUSIVE_FULLSCREEN]
 
 func _origin() -> Vector2:
 	return Vector2(size.x - 382, roundf(size.y * 0.5 - 192))
@@ -86,6 +116,8 @@ func _draw() -> void:
 	var o: Vector2 = _origin()
 	var p: Vector2 = o + Vector2(24,0)
 	if paused or rules.state == State.MENU or rules.state == State.MATCH_OVER:
+		_button(_display_button(0),"English" if chinese else "简体中文")
+		_button(_display_button(1),"Windowed  F11" if is_fullscreen() else "Fullscreen  F11")
 		_panel(Rect2(o, Vector2(336,384)), DARK, 20)
 		for i in range(3):
 			var a: Vector2 = p + Vector2(4 + i * 8, 45)
@@ -134,8 +166,8 @@ func _draw() -> void:
 		_text(Vector2(57,60),"YOU",16,Color("78caff"),true)
 		_text(Vector2(111,64),str(rules.scores[0]),28,WHITE,true)
 		_text(Vector2(192,60),"AI",16,Color("ff8486"),true)
-		_text(Vector2(224,64),str(rules.scores[1]),28,WHITE,true)
-		_text(Vector2(289,60),LEVELS[level],16,SOFT)
+		_text(Vector2(237,64),str(rules.scores[1]),28,WHITE,true)
+		_text(Vector2(297,60),LEVELS[level],16,SOFT)
 	if relative:
 		_panel(Rect2(size.x-257,24,233,44),DARK)
 		_center(Vector2(size.x-140,52),"Relative   /   Esc to pause",16,WHITE)
@@ -187,6 +219,11 @@ func slide(pixel: Vector2) -> void:
 	queue_redraw()
 
 func action_at(pixel: Vector2) -> Action:
+	if paused or rules.state in [State.MENU,State.MATCH_OVER]:
+		if _display_button(0).has_point(pixel):
+			return Action.LANGUAGE
+		if _display_button(1).has_point(pixel):
+			return Action.FULLSCREEN
 	var local: Vector2 = pixel - _origin() - Vector2(24,0)
 	var inside: bool = local.x >= 0 and local.x <= 288
 	if paused:
@@ -267,7 +304,7 @@ func _guide() -> void:
 	_panel(Rect2(q,Vector2(213,78)),DARK)
 	_text(q+Vector2(16,30),label,19,color,true)
 	_text(q+Vector2(16,58),tip,15,WHITE)
-	_text(q+Vector2(124,57),"%d rpm"%roundi(spin.length()*60/TAU),13,SOFT)
+	_text(q+Vector2(110,57),"%d rpm"%roundi(spin.length()*60/TAU),15,SOFT)
 	var axis := Vector2(signf(spin.y),0) if label=="Sidespin" else Vector2(0,signf(spin.x))
 	var mid: Vector2 = q+Vector2(178,24)
 	if label!="Flat":
