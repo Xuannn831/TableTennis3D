@@ -80,14 +80,17 @@ func _collisions(b: Ball, p: Paddle) -> void:
 		if brush.y > 0:
 			_check(-b.vel.z > 7.0, "Forward stroke power")
 	p.swing = Vector3.ZERO
-	b.automatic = false
 	_shot(b, Vector3(0, 1, -1.45), Vector3(0, 0, -15))
-	_check(events.is_empty() and b.vel.z < 0, "Single feed bypasses wall")
-	b.automatic = true
-	_shot(b, Vector3(0, 1, -1.45), Vector3(0, 0, -15))
-	_check(events == [Ball.Hit.RETURN] and b.vel.z > 0, "Return wall")
+	_check(events.is_empty() and b.vel.z < 0, "No invisible return wall")
+	b.paddle = null
+	p.position.z = -1.40
+	p.previous = p.transform
+	b.rival = p
+	_shot(b, Vector3(0, 1.04, -1.30), Vector3(0, 0, -45))
+	_check(events == [Ball.Hit.RETURN] and b.vel.z > 0, "Rival paddle CCD")
 
-func _practice(game: Game) -> void:
+func _controls(game: Game) -> void:
+	game._action(Game.Hud.Action.PLAY)
 	var p: Paddle = game.paddle
 	var b: Ball = game.ball
 	var center: Vector2 = game.camera.unproject_position(Vector3(0, 1.04, 1.4))
@@ -96,14 +99,12 @@ func _practice(game: Game) -> void:
 	press.button_index = MOUSE_BUTTON_LEFT
 	press.pressed = true
 	game._input(press)
-	_check(b.active and not game.hud.waiting, "Press to begin")
-	for frame in range(360):
+	_check(b.active and game.hud.tossed and b.vel.y > 0, "Press to toss")
+	for frame in range(15):
 		for tick in range(4):
 			game._physics_process(DT)
-			b._physics_process(DT)
 		game._process(4.0 * DT)
 	_check(p.position.distance_to(Vector3(0, 1.04, 1.4)) < 0.01, "Ray projection")
-	_check(game.hud.rally >= 3, "Sustained centered block rally")
 	press.pressed = false
 	game._input(press)
 	var touch := InputEventScreenTouch.new()
@@ -128,16 +129,6 @@ func _practice(game: Game) -> void:
 	_check(game.skin.albedo_color.b < 0.3, "Orange option")
 	game._action(Game.Hud.Action.DEBUG)
 	_check(game.hud.stats and game.hud.readout.contains("RPM"), "Debug HUD")
-	game._action(Game.Hud.Action.AUTO)
-	b.launch(Vector3(0, 0.1, 1.7), Vector3.DOWN, Vector3.ZERO)
-	b._physics_process(DT)
-	_check(game.hud.waiting and not b.active, "Single feed stops on loss")
-	game._action(Game.Hud.Action.AUTO)
-	b.launch(Vector3(0, 0.1, 1.7), Vector3.DOWN, Vector3.ZERO)
-	b._physics_process(DT)
-	for tick in range(175):
-		game._physics_process(DT)
-	_check(b.active and b.visible, "Automatic refeed")
 	b.pos = Vector3(0.2, 0.8, 0.1)
 	game._project_shadow()
 	var small: float = game.ring.scale.x
@@ -157,7 +148,7 @@ func _run() -> void:
 	paddle.free()
 	var game: Game = (load("res://main.tscn") as PackedScene).instantiate() as Game
 	root.add_child(game)
-	_practice(game)
+	_controls(game)
 	game.free()
 	print("Table Tennis: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures > 0 else 0)

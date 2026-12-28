@@ -4,15 +4,20 @@ const LIME := Color("d4fe57")
 const WHITE := Color("f3f8ff")
 const SOFT := Color("a2b8cd")
 const DARK := Color("0a141fee")
-enum Action { NONE, SERVE, AUTO, COLOR, DEBUG }
-var rally: int = 0
-var best: int = 0
-var automatic: bool = true
+const Rules := preload("res://scripts/rules.gd")
+const State := Rules.MatchState
+const LEVELS: Array[String] = ["Easy","Medium","Hard"]
+enum Action { NONE, PLAY, PAUSE, RESTART, MENU, COLOR, DEBUG, CONTROL }
+var rules: Rules
+var level: int = 1
+var paused: bool = false
 var orange: bool = false
 var stats: bool = false
-var waiting: bool = true
+var tossed: bool = false
+var sensitivity: float = 1.0
+var assist: float = 0.32
+var sliding: int = -1
 var readout: String = ""
-var _hover: Action = Action.NONE
 var _font: Font
 var _bold: FontVariation
 var _panels: Array[StyleBoxFlat] = []
@@ -24,35 +29,6 @@ func _ready() -> void:
 	_bold = FontVariation.new()
 	_bold.base_font = _font
 	_bold.variation_embolden = 0.72
-
-func _rect(action: Action) -> Rect2:
-	match action:
-		Action.AUTO:
-			return Rect2(size.x - 411, 24, 167, 44)
-		Action.COLOR:
-			return Rect2(size.x - 235, 24, 101, 44)
-		Action.DEBUG:
-			return Rect2(size.x - 125, 24, 101, 44)
-		Action.SERVE:
-			return Rect2(size.x - 215, size.y - 103, 182, 50)
-	return Rect2()
-
-func action_at(pixel: Vector2) -> Action:
-	if waiting and _rect(Action.SERVE).has_point(pixel):
-		return Action.SERVE
-	if _rect(Action.AUTO).has_point(pixel):
-		return Action.AUTO
-	if _rect(Action.DEBUG).has_point(pixel):
-		return Action.DEBUG
-	if _rect(Action.COLOR).has_point(pixel):
-		return Action.COLOR
-	return Action.NONE
-
-func hover(pixel: Vector2) -> void:
-	var hit: Action = action_at(pixel)
-	if hit != _hover:
-		_hover = hit
-		queue_redraw()
 
 func _panel(rect: Rect2, color: Color, radius: int = 12) -> void:
 	for cached in _panels:
@@ -74,46 +50,109 @@ func _center(at: Vector2, value: String, height: int, color: Color) -> void:
 	var width: float = _font.get_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, -1, height).x
 	_text(at - Vector2(roundf(width * 0.5), 0), value, height, color)
 
-func _key(at: Vector2, letter: String) -> void:
-	_panel(Rect2(at, Vector2(22, 22)), Color("253341"), 5)
-	_center(at + Vector2(11, 16), letter, 13, SOFT)
+func _origin() -> Vector2:
+	return Vector2(size.x - 382, roundf(size.y * 0.5 - 192))
+
+func _button(rect: Rect2, caption: String, selected: bool = false) -> void:
+	_panel(rect, LIME if selected else Color("213347"), 9)
+	_center(rect.get_center() + Vector2(0,6), caption, 17, DARK if selected else WHITE)
+
+func _slider(p: Vector2, title: String, value: float, portion: float) -> void:
+	_text(p, title, 15)
+	_text(p + Vector2(251,0), "%.2f" % value, 15, LIME)
+	var a: Vector2 = p + Vector2(0,18)
+	draw_line(a, a + Vector2(288,0), Color("445567"), 5)
+	draw_line(a, a + Vector2(288 * portion,0), LIME, 5)
+	draw_circle(a + Vector2(288 * portion,0), 8, WHITE)
 
 func _draw() -> void:
-	_panel(Rect2(24, 24, 224, 54), DARK)
-	for i in range(3):
-		var x: float = 40.0 + i * 7
-		draw_line(Vector2(x, 59), Vector2(x + 9, 42), LIME, 4, true)
-	_text(Vector2(77, 56), "RALLY", 14, WHITE, true)
-	_text(Vector2(132, 60), "%02d" % rally, 25, LIME, true)
-	draw_line(Vector2(175, 38), Vector2(175, 64), Color("374654"), 1)
-	_center(Vector2(211, 46), "BEST", 11, SOFT)
-	_center(Vector2(211, 66), "%02d" % best, 17, WHITE)
-	for action: Action in [Action.AUTO, Action.COLOR, Action.DEBUG]:
-		_panel(_rect(action), Color("203343") if _hover == action else DARK)
-	var a: Vector2 = _rect(Action.AUTO).position
-	draw_circle(a + Vector2(17, 22), 4, LIME if automatic else SOFT)
-	_text(a + Vector2(30, 27), "Auto return" if automatic else "Single feed", 15, WHITE, true)
-	_key(a + Vector2(133, 11), "A")
-	a = _rect(Action.COLOR).position
-	draw_circle(a + Vector2(18, 22), 7, Color("ff922b") if orange else WHITE)
-	_text(a + Vector2(32, 27), "Ball", 15)
-	_key(a + Vector2(67, 11), "C")
-	a = _rect(Action.DEBUG).position
-	_text(a + Vector2(15, 27), "Stats", 15, LIME if stats else WHITE)
-	_key(a + Vector2(66, 11), "H")
+	var o: Vector2 = _origin()
+	var p: Vector2 = o + Vector2(24,0)
+	if paused or rules.state == State.MENU or rules.state == State.MATCH_OVER:
+		_panel(Rect2(o, Vector2(336,384)), DARK, 20)
+		for i in range(3):
+			var a: Vector2 = p + Vector2(4 + i * 8, 45)
+			draw_line(a, a + Vector2(9,-18), LIME, 5, true)
+		_text(p + Vector2(44,42), "RALLY    /    TABLE TENNIS", 14, SOFT, true)
+		if paused:
+			_text(p + Vector2(0,94), "Paused", 32, WHITE, true)
+			_slider(p + Vector2(0,134), "Mouse sensitivity", sensitivity, sensitivity - 0.5)
+			_slider(p + Vector2(0,198), "Aim assist", assist, assist)
+			_button(Rect2(p + Vector2(0,254),Vector2(288,50)), "Resume", true)
+			_button(Rect2(p + Vector2(0,316),Vector2(139,44)), "Restart")
+			_button(Rect2(p + Vector2(149,316),Vector2(139,44)), "Menu")
+		elif rules.state == State.MENU:
+			_text(p + Vector2(0,106), "Singles", 40, WHITE, true)
+			_text(p + Vector2(0,139), "First to 11   /   Win by 2", 17, SOFT)
+			_text(p + Vector2(0,194), "DIFFICULTY", 13, SOFT, true)
+			for i in range(3):
+				_button(Rect2(p + Vector2(i * 98,210), Vector2(92,46)), LEVELS[i], level == i)
+			_button(Rect2(p + Vector2(0,294),Vector2(288,60)), "Play", true)
+		else:
+			_text(p + Vector2(0,106), "You win" if rules.winner == 0 else "AI wins", 38, WHITE, true)
+			_text(p + Vector2(0,181), "%d  –  %d" % rules.scores, 52, LIME, true)
+			_text(p + Vector2(0,218), LEVELS[level] + "    /    " + rules.callout, 16, SOFT)
+			_button(Rect2(p + Vector2(0,254),Vector2(288,50)), "Rematch", true)
+			_button(Rect2(p + Vector2(0,316),Vector2(288,44)), "Menu")
+		return
+	_panel(Rect2(24,24,364,60), DARK)
+	draw_circle(Vector2(43 if rules.server == 0 else 179,54), 5, LIME)
+	_text(Vector2(57,60),"YOU",16,Color("78caff"),true)
+	_text(Vector2(111,64),str(rules.scores[0]),28,WHITE,true)
+	_text(Vector2(192,60),"AI",16,Color("ff8486"),true)
+	_text(Vector2(224,64),str(rules.scores[1]),28,WHITE,true)
+	_text(Vector2(289,60),LEVELS[level],16,SOFT)
+	_button(Rect2(size.x-138,24,114,44),"Pause  II")
 	if stats:
-		_panel(Rect2(size.x - 292, 78, 268, 70), DARK)
-		_text(Vector2(size.x - 276, 105), readout.get_slice("\n", 0), 16, WHITE, true)
-		_text(Vector2(size.x - 276, 131), readout.get_slice("\n", 1), 15, LIME)
-	if waiting:
-		var serve: Rect2 = _rect(Action.SERVE)
-		a = serve.position
-		_panel(serve.grow(4), Color("08121bba"), 16)
-		_panel(serve, Color("e5ff97") if _hover == Action.SERVE else LIME)
-		draw_colored_polygon(PackedVector2Array([a + Vector2(22, 17), a + Vector2(22, 33), a + Vector2(35, 25)]), DARK)
-		_text(a + Vector2(46, 32), "Serve", 20, DARK, true)
-		_panel(Rect2(a + Vector2(113, 13), Vector2(54, 24)), Color("171f2625"), 5)
-		_center(a + Vector2(140, 30), "SPACE", 12, DARK)
-		var hint := Vector2(size.x - 124, size.y - 21)
-		_panel(Rect2(hint - Vector2(77, 20), Vector2(154, 29)), Color("08121bcb"), 10)
-		_center(hint, "Drag to swing", 15, WHITE)
+		_panel(Rect2(24,95,260,72), DARK)
+		_text(Vector2(40,123),readout.get_slice("\n",0),16)
+		_text(Vector2(40,150),readout.get_slice("\n",1),15,LIME)
+	var hint: String = rules.callout
+	if rules.state == State.SERVE_PLAYER:
+		hint = "Drag through the falling ball" if tossed else "Your serve    ·    Tap to toss"
+	elif rules.state == State.SERVE_AI:
+		hint = "AI serving"
+	elif rules.state == State.POINT_OVER and rules.winner >= 0:
+		hint = ("YOU   +1     " if rules.winner == 0 else "AI   +1     ") + hint
+	if not hint.is_empty():
+		_panel(Rect2(size.x-341,size.y-81,311,51), DARK)
+		_center(Vector2(size.x-186,size.y-49),hint,17,LIME)
+
+func slide(pixel: Vector2) -> void:
+	if sliding < 0:
+		return
+	var value: float = clampf((pixel.x - _origin().x - 24) / 288.0,0,1)
+	if sliding == 0:
+		sensitivity = value + 0.5
+	else:
+		assist = value
+	queue_redraw()
+
+func action_at(pixel: Vector2) -> Action:
+	var local: Vector2 = pixel - _origin() - Vector2(24,0)
+	var inside: bool = local.x >= 0 and local.x <= 288
+	if paused:
+		if inside and absf(local.y-184) <= 58:
+			sliding = 0 if local.y < 184 else 1
+			slide(pixel)
+		if inside and local.y >= 254 and local.y <= 304:
+			return Action.PAUSE
+		if inside and local.y >= 316 and local.y <= 360:
+			return Action.RESTART if local.x < 144 else Action.MENU
+		return Action.CONTROL
+	if rules.state == State.MENU:
+		if inside and local.y >= 210 and local.y <= 256:
+			level = floori(local.x / 98.0)
+			queue_redraw()
+		if inside and local.y >= 294 and local.y <= 354:
+			return Action.PLAY
+		return Action.CONTROL
+	if rules.state == State.MATCH_OVER:
+		if inside and local.y >= 254 and local.y <= 304:
+			return Action.RESTART
+		if inside and local.y >= 316 and local.y <= 360:
+			return Action.MENU
+		return Action.CONTROL
+	if Rect2(size.x-138,24,114,44).has_point(pixel):
+		return Action.PAUSE
+	return Action.NONE

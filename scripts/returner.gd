@@ -1,91 +1,111 @@
-extends Node3D
+extends "res://scripts/paddle.gd"
 
 const Ball := preload("res://scripts/ball.gd")
-const D := preload("res://scripts/dimensions.gd")
-const READY := Vector3(-0.24, 1.04, -1.56)
+const READY := Vector3(-0.18, 1.02, -1.54)
+const DELAY: Array[float] = [0.26, 0.15, 0.075]
+const SPEED: Array[float] = [2.0, 3.4, 5.2]
+const ACCEL: Array[float] = [10.0, 19.0, 33.0]
+const READING: Array[float] = [0.32, 0.74, 0.99]
+const ERROR: Array[float] = [0.072, 0.034, 0.009]
 const DT: float = 1.0 / 240.0
-var velocity := Vector3.ZERO
-var _contact := READY
-var _windup := READY
-var _follow: float = 1.0
-var _clock: float = 0.0
-var _approaching: bool = false
-var _forecast: bool = false
-var _roll: float = 0.48
+var level: int = 1
+var delay: float = -1.0
+var arrival: float = -1.0
+var intercept := READY
+var recovery: float = 0.0
+var serving: bool = false
+var _follow := READY
+var _bounces: int = 0
+var _needed: int = 1
+var rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
 	position = READY
-	_face()
-
-func _face() -> void:
-	basis = Basis(Vector3.UP, PI) * Basis(Vector3.BACK, _roll)
-
-func anticipate() -> void:
-	_forecast = true
+	rotation = Vector3(0, PI, 0.48)
+	previous = transform
 
 func reset() -> void:
-	_approaching = false
-	_forecast = false
-	_follow = 1.0
+	delay = -1
+	arrival = -1
+	recovery = 0
+	serving = false
 
-func _intercept(ball_center: Vector3) -> Vector3:
-	return ball_center + Vector3.FORWARD * (D.RADIUS + D.BLADE_HALF)
-
-func strike(ball_center: Vector3) -> void:
+func anticipate(is_serve: bool) -> void:
 	reset()
-	_contact = _intercept(ball_center)
-	position = _contact
-	_follow = 0.0
-	_roll = 0.57
-	_face()
+	_needed = 2 if is_serve else 1
+	delay = DELAY[level]
 
-# Predict once per outgoing shot with a detached copy of the Phase 1 solver.
-# Only the live RETURN signal may start the follow-through.
+func observe_bounce() -> void:
+	# A quick first service bounce can happen during the reaction delay.
+	if delay >= 0:
+		_needed = maxi(0, _needed - 1)
+
+func _count(kind: int, _speed: float) -> void:
+	if kind == Ball.Hit.TABLE:
+		_bounces += 1
+
 func _predict(live: Ball) -> void:
-	_forecast = false
-	_approaching = false
-	if not live.active or not live.automatic or live.vel.z >= 0.0:
-		return
 	var probe := Ball.new()
-	probe.launch(live.pos, live.vel, live.omega)
-	probe.impact.connect(_predicted_hit.bind(probe))
-	for tick in range(288):
+	probe.launch(live.pos, live.vel, live.omega * READING[level])
+	probe.impact.connect(_count)
+	_bounces = 0
+	for tick in range(1, 289):
 		probe._physics_process(DT)
-		if _approaching or not probe.active or probe.vel.z >= 0.0:
+		if not probe.active or probe.vel.z >= 0 or _bounces > _needed:
+			break
+		if _bounces == _needed and probe.pos.z <= -1.29 and probe.pos.y > 0.83:
+			var e: float = ERROR[level]
+			intercept = probe.pos + Vector3(rng.randf_range(-e,e), rng.randf_range(-e,e), -0.027)
+			intercept.y = maxf(0.851, intercept.y)
+			arrival = tick * DT
 			break
 	probe.free()
 
-func _predicted_hit(kind: int, _speed: float, probe: Ball) -> void:
-	if kind == Ball.Hit.RETURN:
-		_contact = _intercept(probe.pos)
-		_approaching = true
-		_windup = position
+func drive(live: Ball, dt: float) -> void:
+	previous = transform
+	if delay >= 0:
+		delay -= dt
+		if delay < 0:
+			_predict(live)
+	var goal: Vector3 = READY
+	if serving:
+		goal = Vector3(0, 1.0, -1.50)
+		if live.active and live.vel.y < -0.6:
+			goal.z = -1.38
+	elif arrival >= 0:
+		arrival -= dt
+		goal = intercept + Vector3.FORWARD * clampf(arrival - 0.055, -0.055, 0.11)
+		if arrival < 0:
+			_follow = intercept + Vector3.BACK * 0.07
+			recovery = 0.105
+	elif recovery > 0:
+		recovery -= dt
+		goal = _follow
+	var offset: Vector3 = goal - position
+	var cap: float = minf(SPEED[level], sqrt(2.0 * ACCEL[level] * offset.length()))
+	swing = swing.move_toward((offset * 24.0).limit_length(cap), ACCEL[level] * dt)
+	position += swing * dt
+	rotation.z = lerpf(rotation.z, 0.48 - swing.x * 0.1 - swing.y * 0.12, 1.0 - exp(-16 * dt))
 
-func track(live: Ball, dt: float) -> void:
-	_clock += dt
-	var before: Vector3 = position
-	if _forecast:
-		_predict(live)
-	if not live.active or not live.automatic:
-		_approaching = false
-	if _approaching:
-		var eta: float = maxf(0.0, (live.pos.z - Ball.WALL_Z) / maxf(0.01, -live.vel.z))
-		var load: float = smoothstep(0.0, 0.16, eta)
-		var back: Vector3 = _contact + Vector3(-0.105, -0.027, -0.16) * load
-		_windup = _windup.lerp(back, 1.0 - exp(-14.0 * dt))
-		position = _contact.lerp(_windup, load)
-		_roll = lerpf(0.57, 0.93, load)
-	elif _follow < 0.42:
-		var stroke: float = sin(PI * minf(1.0, _follow / 0.42))
-		var recover: float = smoothstep(0.13, 0.42, _follow)
-		position = _contact.lerp(READY, recover) + Vector3(0.11, 0.14, 0.105) * stroke
-		_roll = 0.57 - 0.31 * stroke
-		_follow += dt
-	else:
-		var target: Vector3 = READY + Vector3(0.035 * sin(_clock * 2.0), 0.018 * sin(_clock * 3.0), 0)
-		if live.active:
-			target.x += live.pos.x * 0.29
-		position = position.lerp(target, 1.0 - exp(-8.0 * dt))
-		_roll = lerpf(_roll, 0.48, 1.0 - exp(-9.0 * dt))
-	velocity = ((position - before) / maxf(0.001, dt)).limit_length(7.0)
-	_face()
+func follow_through(chop: bool) -> void:
+	reset()
+	recovery = 0.16
+	_follow = position + Vector3(0.07, -0.05 if chop else 0.13, 0.085)
+	_follow.y = maxf(_follow.y, 0.86)
+
+func return_ball(live: Ball, player_x: float) -> void:
+	var high: bool = live.pos.y > 1.06
+	var chop: bool = not high and rng.randf() < 0.38
+	var spin: float = (-95.0 if chop else 145.0) if level == 2 else 32.0
+	var pace: float = 4.55 + 0.56 * level
+	var aim: float = rng.randf_range(-0.32,0.32)
+	if level == 2 and high:
+		pace = 7.65
+		aim = -0.55 if player_x >= 0 else 0.55
+	var t: float = (0.86 - live.pos.z) * 1.13 / pace
+	var lift: float = 9.81 + Ball.MAGNUS * spin * pace
+	var vy: float = (0.78 - live.pos.y) / t + 0.49 * lift * t
+	var error: float = ERROR[level]
+	live.vel = Vector3((aim - live.pos.x) * 1.13 / t, vy + rng.randf_range(-error,error)*5, pace)
+	live.omega = Vector3(spin, rng.randf_range(-22,22), 0)
+	follow_through(chop)
